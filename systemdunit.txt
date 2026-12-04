@@ -1,0 +1,30 @@
+mk() {
+  n="$1"; args="$2"; desc="$3"; sched="$4"; script="$5"
+  sudo tee "/etc/systemd/system/team3-$n.service" >/dev/null <<EOF
+[Unit]
+Description=Team 3 monitoring: $desc
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/team3-monitor/$script$args
+EOF
+  sudo tee "/etc/systemd/system/team3-$n.timer" >/dev/null <<EOF
+[Unit]
+Description=Schedule for Team 3 monitoring: $desc
+
+[Timer]
+$sched
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+FIVE=$'OnBootSec=1min\nOnUnitActiveSec=5min'
+mk service-monitor "" "service status and restart" "$FIVE" service_monitor.sh
+mk check-website "" "website HTTP check" "$FIVE" check_website.sh
+mk check-remote "" "remote-access check (planned)" "$FIVE" check_remote.sh
+mk check-disk "" "disk and inode thresholds" $'OnCalendar=*-*-* 06:00:00\nPersistent=true' check_disk.sh
+mk check-disk-deep " --deep" "weekly storage review" $'OnCalendar=Sun *-*-* 03:00:00\nPersistent=true' check_disk.sh
+mk check-backup "" "backup result check (planned)" $'OnCalendar=hourly\nPersistent=true' check_backup.sh
+mk monitor-health "" "daily monitor-health check" $'OnCalendar=*-*-* 07:00:00\nPersistent=true' monitor_health.sh
+sudo systemctl daemon-reload
